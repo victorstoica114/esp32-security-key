@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd -- "$(git rev-parse --show-toplevel)"
+python3 tools/check_repository.py --history
+"${GITLEAKS_BIN:-gitleaks}" git --log-opts="--all --full-history" --redact=100 --no-banner --ignore-gitleaks-allow --config .gitleaks.toml .

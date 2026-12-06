@@ -1,0 +1,101 @@
+# Build directories
+build/
+build_release/
+
+# CMake
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+Makefile
+_deps/
+
+# Pico SDK build artifacts
+*.uf2
+*.elf
+*.elf.map
+*.bin
+*.hex
+*.dis
+*.ld
+generated/
+pico-sdk/
+picotool/
+pioasm/
+pioasm-install/
+
+# Release binaries
+release/
+
+# IDE / Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Compile commands
+compile_commands.json
+
+# ESP-IDF
+sdkconfig
+sdkconfig.old
+sdkconfig.*.generated
+managed_components/
+dependencies.lock
+
+# Python / host tests
+__pycache__/
+*.pyc
+build-emu/
+*.egg-info/
+
+# Source-only owner repository: never commit device data, even when encrypted.
+build*/
+.venv/
+venv/
+dist/
+artifacts/
+reports/
+captures/
+private/
+local-data/
+secrets/
+backups/
+dumps/
+.env
+.env.*
+*.pem
+*.key
+*.der
+*.crt
+*.cer
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.enc
+*.encrypted
+*.gpg
+*.pgp
+*.age
+*.asc
+*.img
+*.dump
+*.dat
+*.db
+*.sqlite*
+*.pcap*
+*.zip
+*.tar
+*.gz
+*.xz
+*.7z
+*.bak
+*.log
+*.ovpn
+*.lfk
+*.lfb
+*backup*.json
+*credential*.json
+*device*.json

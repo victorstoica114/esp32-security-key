@@ -1,0 +1,8 @@
+upstream_repository = "https://github.com/Felix3322/LibreFidoGUI"
+upstream_version = "v2.2.5"
+upstream_commit = "e07ba1b4591b233446dd4146531318bef7979ce5"
+upstream_tree = "ae5869ff32fcf1a73a815caf2e5c50b58d1801a4"
+import_method = "Public committed source snapshot; independent Git history"
+upstream_readme = "UPSTREAM.md"
+omitted = [".github/workflows/", "pico-keys-sdk/config/rp2350/secure_boot.json"]
+adapted = ["ESP32 component versions pinned to the tested releases", "Empty PEM format-detection fixtures assembled at runtime"]

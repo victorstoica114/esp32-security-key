@@ -1,0 +1,51 @@
+title = "ESP32 source-only secret checks"
+
+[extend]
+useDefault = true
+
+# Only exact, reviewed public upstream constants/test vectors are exempted.
+# No complete directory, commit, credential format or scanner rule is disabled.
+[[rules]]
+id = "generic-api-key"
+
+[[rules.allowlists]]
+description = "Public FIDO curve enum, not key bytes"
+condition = "AND"
+regexTarget = "secret"
+paths = ['''^pico-fido/src/fido/cbor_(get_assertion|make_credential)\.c$''']
+regexes = ['''^FIDO2_CURVE_P256$''']
+
+[[rules.allowlists]]
+description = "Cipher name in upstream storage documentation"
+condition = "AND"
+regexTarget = "secret"
+paths = ['''^docs/FIDO2\.md$''']
+regexes = ['''^ChaCha20-Poly1305$''']
+
+[[rules.allowlists]]
+description = "Imported public Python enum identifiers"
+condition = "AND"
+regexTarget = "secret"
+paths = ['''^pico-openpgp/tests/(curve25519_keys|card_test_kg_pko_dsc_rsa2k|card_test_ki_pko_dsc_rsa2k)\.py$''']
+regexes = ['''^KEY_ATTRIBUTES_(ED25519|RSA2K_ALT)$''']
+
+[[rules.allowlists]]
+description = "Pinned public pico-keys-sdk dependency commit"
+condition = "AND"
+regexTarget = "secret"
+paths = ['''^tools/check_repository\.py$''']
+regexes = ['''^fcb453f4596df0967574b203a0c7a3f703ec6051$''']
+
+[[rules.allowlists]]
+description = "Synthetic ascending-byte test vectors from public upstream"
+condition = "AND"
+regexTarget = "secret"
+paths = ['''^tests/(piv/test_piv_tools|tools/test_gui_manager)\.py$''']
+regexes = ['''^00112233445566778899aabbccddeeff$''', '''^00112233445566778899aabbccddeeff0011223344556677$''']
+
+[[rules.allowlists]]
+description = "Public model AAGUID metadata from upstream preset catalog"
+condition = "AND"
+regexTarget = "secret"
+paths = ['''^tools/librefido/librefido/policy\.py$''']
+regexes = ['''^73bb0cd4e50249b89c6fb59445bf720b$''', '''^c1f9a0bc1dd2404ab27f8e29047a43fd$''', '''^d8522d9f575b486688a9ba99fa02f35b$''']

@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "librefido-tools"
+version = "2.2.5"
+description = "Management, backup, key transfer and GUI tools for LibreFido security keys"
+readme = "README.md"
+license = { text = "AGPL-3.0-only" }
+requires-python = ">=3.9"
+dependencies = [
+    "pyscard>=2.0",
+    "fido2>=1.1",
+    "cryptography>=41",
+    "PySide6-Essentials>=6.5",      # librefido-gui (QtCore, QtGui, QtWidgets)
+]
+
+[project.optional-dependencies]
+gui = ["PySide6-Essentials>=6.5"]   # now a dependency; kept so that "[gui]" still installs
+recovery = ["esptool>=4.7"]
+# QR code images of otpauth:// links (librefido.stdformats.decode_qr_image);
+# zxing-cpp or pyzbar, each with Pillow, work as well.
+qr = ["opencv-python-headless>=4.5"]
+
+[project.scripts]
+librefido = "librefido.cli:main"
+
+[project.gui-scripts]
+librefido-gui = "librefido.gui:main"
+
+[tool.setuptools]
+packages = ["librefido"]
