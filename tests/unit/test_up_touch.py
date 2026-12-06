@@ -25,19 +25,21 @@ def test_touch_overlay(tmp_path):
     assert cfg.syms['LIBREFIDO_UP_TOUCH_BUTTON_FALLBACK'].str_value == 'y'
 
 
-@pytest.fixture(scope='module')
-def touch_binary(tmp_path_factory):
+@pytest.fixture(scope='module', params=[True, False], ids=['with-boot', 'touch-only'])
+def touch_binary(tmp_path_factory, request):
     cc = os.environ.get('CC') or shutil.which('cc')
     if not cc:
         pytest.skip('no host C compiler')
     root = tmp_path_factory.mktemp('touch-up')
     (root / 'driver').mkdir()
-    (root / 'sdkconfig.h').write_text('''
+    settings = '''
 #define CONFIG_LIBREFIDO_UP_TOUCH_ENABLE 1
 #define CONFIG_LIBREFIDO_UP_TOUCH_GPIO 12
 #define CONFIG_LIBREFIDO_UP_TOUCH_THRESHOLD_PERMILLE 50
-#define CONFIG_LIBREFIDO_UP_TOUCH_BUTTON_FALLBACK 1
-''')
+'''
+    if request.param:
+        settings += '#define CONFIG_LIBREFIDO_UP_TOUCH_BUTTON_FALLBACK 1\n'
+    (root / 'sdkconfig.h').write_text(settings)
     (root / 'pico_keys.h').write_text('''
 #include <stdbool.h>
 #include <stdint.h>
@@ -109,31 +111,49 @@ int touch_sensor_start_continuous_scanning(touch_sensor_handle_t);
 struct phy_stub phy_data;
 static uint32_t now, base=100000, value=100000;
 static int boot=1;
-static bool fail_init, fail_read, timeout_on_read;
+static bool fail_init, fail_read, timeout_on_read, fail_oneshot, fail_initial_benchmark;
+static bool controller_live, channel_live, sensor_enabled;
 static touch_event_callbacks_t cb;
 uint32_t board_millis(void) { return now; }
 bool is_busy(void) { return false; }
 uint32_t led_get_mode(void) { return 0; }
 void led_set_mode(uint32_t m) { (void)m; }
-int gpio_config(const gpio_config_t *cfg) { assert(cfg->pin_bit_mask==1); return 0; }
-int gpio_get_level(int pin) { assert(pin==0); return boot; }
+int gpio_config(const gpio_config_t *cfg) {
+#if defined(CONFIG_LIBREFIDO_UP_TOUCH_BUTTON_FALLBACK)
+    assert(cfg->pin_bit_mask==1);
+#else
+    (void)cfg; assert(!"touch-only build must not configure the fallback GPIO");
+#endif
+    return 0;
+}
+int gpio_get_level(int pin) {
+#if defined(CONFIG_LIBREFIDO_UP_TOUCH_BUTTON_FALLBACK)
+    assert(pin==0);
+#else
+    (void)pin; assert(!"touch-only build must not read the fallback GPIO");
+#endif
+    return boot;
+}
 int touch_sensor_new_controller(const touch_sensor_config_t *cfg, touch_sensor_handle_t *p) {
     assert(cfg->sample_cfg_num==1 && cfg->meas_interval_us==10000);
     if (fail_init) return ESP_ERR_INVALID_STATE;
-    *p=(void *)1; return 0;
+    controller_live=true;*p=(void *)1;return 0;
 }
 int touch_sensor_new_channel(touch_sensor_handle_t p, int id, const touch_channel_config_t *c, touch_channel_handle_t *r) {
-    (void)p; (void)c; assert(id==12); *r=(void *)2; return 0;
+    (void)p;(void)c;assert(controller_live && id==12);channel_live=true;*r=(void *)2;return 0;
 }
 int touch_sensor_config_filter(touch_sensor_handle_t p,const touch_sensor_filter_config_t *c) {(void)p;(void)c;return 0;}
-int touch_sensor_enable(touch_sensor_handle_t p) {(void)p;return 0;}
-int touch_sensor_disable(touch_sensor_handle_t p) {(void)p;return 0;}
-int touch_sensor_del_channel(touch_channel_handle_t p) {(void)p;return 0;}
-int touch_sensor_del_controller(touch_sensor_handle_t p) {(void)p;return 0;}
-int touch_sensor_trigger_oneshot_scanning(touch_sensor_handle_t p,int t) {(void)p;(void)t;return 0;}
+int touch_sensor_enable(touch_sensor_handle_t p) {(void)p;assert(controller_live && !sensor_enabled);sensor_enabled=true;return 0;}
+int touch_sensor_disable(touch_sensor_handle_t p) {(void)p;assert(sensor_enabled);sensor_enabled=false;return 0;}
+int touch_sensor_del_channel(touch_channel_handle_t p) {(void)p;assert(channel_live && !sensor_enabled);channel_live=false;return 0;}
+int touch_sensor_del_controller(touch_sensor_handle_t p) {(void)p;assert(controller_live && !channel_live && !sensor_enabled);controller_live=false;return 0;}
+int touch_sensor_trigger_oneshot_scanning(touch_sensor_handle_t p,int t) {
+    (void)p;(void)t;return fail_oneshot ? ESP_ERR_TIMEOUT : ESP_OK;
+}
 int touch_channel_read_data(touch_channel_handle_t p,int kind,uint32_t *v) {
     (void)p;
     if(fail_read) return ESP_ERR_INVALID_STATE;
+    if(fail_initial_benchmark && kind==TOUCH_CHAN_DATA_TYPE_BENCHMARK) return ESP_ERR_INVALID_STATE;
     *v=kind==TOUCH_CHAN_DATA_TYPE_BENCHMARK?base:value;
     if(timeout_on_read && cb.on_timeout) cb.on_timeout(NULL,NULL,NULL);
     return 0;
@@ -155,13 +175,25 @@ static void sample(uint32_t raw,uint32_t ms) {
 int main(int argc,char **argv) {
     assert(argc==2);
     if(!strcmp(argv[1],"init-fail")) fail_init=true;
+    if(!strcmp(argv[1],"oneshot-fail")) fail_oneshot=true;
+    if(!strcmp(argv[1],"benchmark-fail")) fail_initial_benchmark=true;
+    if(!strcmp(argv[1],"invalid-baseline")) base=0;
+    if(!strcmp(argv[1],"invalid-max-baseline")) base=UINT32_MAX;
     if(!strcmp(argv[1],"led-conflict")) {phy_data.led_gpio_present=true;phy_data.led_gpio=12;}
     up_init();
     assert(board_gpio_is_presence_input(12) && board_gpio_is_presence_input(0));
-    if(fail_init || phy_data.led_gpio_present) {
+    if(fail_init || fail_oneshot || fail_initial_benchmark || base==0 || base==UINT32_MAX || phy_data.led_gpio_present) {
+        assert(!controller_live && !channel_live && !sensor_enabled);
+        up_touch_status_t failed;up_touch_snapshot(&failed);
+        assert(!failed.ready && !failed.active && failed.error!=ESP_OK);
         assert(!up_touch_pressed());up_request(1000);
         boot=0;now+=1;up_tick();now+=40;up_tick();
+#if defined(CONFIG_LIBREFIDO_UP_TOUCH_BUTTON_FALLBACK)
         assert(up_poll()==UP_RESULT_PRESSED); /* physical fallback still works */
+#else
+        assert(up_poll()==UP_RESULT_PENDING); /* BOOT cannot authorize touch-only builds */
+        now+=1001;assert(up_poll()==UP_RESULT_TIMEOUT);
+#endif
         return 0;
     }
     if(!strcmp(argv[1],"preheld")) {
@@ -190,6 +222,15 @@ int main(int argc,char **argv) {
     up_request(1000);sample(106000,40);assert(up_poll()==UP_RESULT_PENDING);
     sample(100000,1);sample(100000,40);assert(up_poll()==UP_RESULT_PENDING);
     sample(106000,1);sample(106000,40);assert(up_poll()==UP_RESULT_PRESSED);
+    sample(100000,1);sample(100000,40);up_request(1000);
+    sample(106000,1);sample(106000,40); /* fresh press is already eligible */
+    up_cancel();assert(up_poll()==UP_RESULT_CANCELLED); /* cancel must beat that press */
+    up_request(1000);sample(106000,40);assert(up_poll()==UP_RESULT_PENDING);
+    sample(100000,1);sample(100000,40);assert(up_poll()==UP_RESULT_PENDING);
+    sample(106000,1);sample(106000,40);assert(up_poll()==UP_RESULT_PRESSED);
+    up_request(50);sample(106000,60);assert(up_poll()==UP_RESULT_TIMEOUT);
+    sample(100000,1);sample(100000,40);up_request(50);
+    sample(100000,60);assert(up_poll()==UP_RESULT_TIMEOUT);
     return 0;
 }
 ''')
@@ -201,6 +242,8 @@ int main(int argc,char **argv) {
     return binary
 
 
-@pytest.mark.parametrize('scenario', ['normal', 'preheld', 'init-fail', 'led-conflict'])
+@pytest.mark.parametrize('scenario', ['normal', 'preheld', 'init-fail', 'led-conflict',
+                                     'oneshot-fail', 'benchmark-fail', 'invalid-baseline',
+                                     'invalid-max-baseline'])
 def test_capacitive_presence(touch_binary, scenario):
     subprocess.run([str(touch_binary), scenario], check=True)

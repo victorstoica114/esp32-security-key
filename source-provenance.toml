@@ -4,5 +4,5 @@ upstream_commit = "e07ba1b4591b233446dd4146531318bef7979ce5"
 upstream_tree = "ae5869ff32fcf1a73a815caf2e5c50b58d1801a4"
 import_method = "Public committed source snapshot; independent Git history"
 upstream_readme = "UPSTREAM.md"
-omitted = [".github/workflows/", "pico-keys-sdk/config/rp2350/secure_boot.json"]
-adapted = ["ESP32 component versions pinned to the tested releases", "Empty PEM format-detection fixtures assembled at runtime", "Optional ESP32-S3 native capacitive user presence and read-only diagnostics", "Fresh physical-input edge checks and host regression tests"]
+omitted = ["Root .github/workflows/ (nested upstream workflow files remain as historical source)", "pico-keys-sdk/config/rp2350/secure_boot.json"]
+adapted = ["ESP32 component versions pinned to the tested releases", "Empty PEM format-detection fixtures assembled at runtime", "Optional ESP32-S3 native capacitive user presence and read-only diagnostics", "Fresh physical-input edge checks and host regression tests", "UPSTREAM.md is an attributed excerpt; service-specific claims and upstream installation recipes omitted"]

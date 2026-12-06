@@ -6,18 +6,20 @@ encryption and an HMAC eFuse key; its replacement profile was verified as
 non-exportable. These are recorded observations, not a certification.
 
 The local tests checked PIN verification, physical BOOT presence, WebAuthn
-registration, signed AAGUIDs, ES256 signatures, rejection of a changed challenge,
+registration, packed self-attestation signatures over authenticator data,
+ES256 signatures, rejection of a changed challenge,
 normal software restart and credential persistence. Temporary local credentials
 were removed. Hardware protections and profile policy remained active after
 restart.
 
 ## OpenAI compatibility observation
 
-On 2026-12-06, a temporary public model AAGUID
-`0f083f18-4105-43a8-ad69-24e812e38141` during enrollment resulted in OpenAI
-classifying the credentials as security keys. Both boards authenticated
-successfully after restoring LibreFido's default AAGUID. The protected board's
-authentication was tested with the other security keys physically disconnected.
+On 2026-12-06, both tested boards registered and authenticated with OpenAI.
+The service's display classification varied with profile AAGUID metadata at
+enrollment. Both boards authenticated after restoring LibreFido's default
+AAGUID. The protected board's authentication was tested with the other security
+keys physically disconnected. This is a compatibility observation for those
+tests, not a guarantee of how any service will classify or accept another key.
 
 The public AAGUID is metadata, not a secret or a manufacturer signing key.
 Changing it does not produce a Yubico certificate or clone a YubiKey's
@@ -26,15 +28,7 @@ attestation, without a manufacturer certificate chain. A service's display name
 or classification is not proof of secure-element protection or certification.
 Future service policies may differ.
 
-The upstream CLI supports reversible AAGUID selection for the active profile:
-
-```sh
-librefido profile set 1 --aaguid 0f083f18-4105-43a8-ad69-24e812e38141
-# After the compatibility experiment, restore the default:
-librefido profile set 1 --aaguid default
-```
-
-Each command requires a physical press. No account data, credential IDs,
+No account data, credential IDs,
 authenticator serials, PINs, certificates from enrolled devices or authenticated
 browser captures are included in this repository.
 

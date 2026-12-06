@@ -1,7 +1,16 @@
-# LibreFido 2
+# LibreFido 2 upstream reference
 
-Repository: <https://github.com/Felix3322/esp32-yubikey5c>, prebuilt firmware
-under [Releases](https://github.com/Felix3322/esp32-yubikey5c/releases). An
+This is an attributed excerpt of the historical upstream README, not the
+installation guide for this fork. Service-specific claims and upstream
+installation recipes are omitted here. The complete original README is
+available at the imported revision:
+[LibreFido v2.2.5 README](https://github.com/Felix3322/LibreFidoGUI/blob/e07ba1b4591b233446dd4146531318bef7979ce5/README.md).
+Use this fork's [README](README.md) for its tested build configurations and
+[OWNER_SECURE_4MB.md](docs/OWNER_SECURE_4MB.md) for the protected-board boundary.
+The observations in [VALIDATION.md](docs/VALIDATION.md) distinguish service
+classification from manufacturer attestation.
+
+Upstream repository: <https://github.com/Felix3322/esp32-yubikey5c>. An
 independent free-software project, not affiliated with or endorsed by Yubico;
 "YubiKey" is a trademark of Yubico AB. 本项目是独立的自由软件，与 Yubico 无关。
 
@@ -13,8 +22,6 @@ independent free-software project, not affiliated with or endorsed by Yubico;
 <img width="200" alt="image" src="https://github.com/user-attachments/assets/2cf215bf-5ba4-4326-b270-f3da06c10c44" />
 <img width="200" alt="image" src="https://github.com/user-attachments/assets/321f6c75-252c-4109-bc1c-442af7c62e70" />
 <img width="200" alt="image" src="https://github.com/user-attachments/assets/aedd921e-5a4e-48b9-9863-7e9ed1e0eb56" />
-
-> I developed this for sharing OpenAI ChatGPT accounts (as access at daybreak began requiring a hardware security key); you can copy the AAGUID from the Yubico website, allowing the ESP32 to function like a genuine YubiKey.
 
 > **Security at a glance.** Every key is stored encrypted and authenticated
 > under the profile's root key. Bind that root key to the chip (one
@@ -88,104 +95,11 @@ YubiKey-compatible management, OATH and OTP protocols so that tools such as
 `ykman` work with it; those tools name devices after protocol fields, and
 `ykman` prints "YubiKey 5A" for it ([docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)).
 
-## Quick start (ESP32-S3)
+## Build and installation
 
-Prebuilt firmware is attached to each
-[release](https://github.com/Felix3322/esp32-yubikey5c/releases): a full
-image for a new board, the application image for updates, and the separate
-parts. `esp32s3` images are for 16 MB flash; `esp32s3-4mb` images are for
-4 MB modules (one profile, 256 KiB of key storage) and never update to or
-from the 16 MB ones. AtomS3U needs the dedicated `atoms3u-4mb` image (GPIO41).
-Check `SHA256SUMS` before flashing. If `SHA256SUMS.asc` is attached, also
-verify its OpenPGP signature (key `F16AE2D3CA9114AE`, Felix Liu):
-
-```bash
-sha256sum -c --ignore-missing SHA256SUMS
-# When the signature file is attached:
-gpg --verify SHA256SUMS.asc SHA256SUMS
-```
-
-A new board (the whole image at 0x0; hold BOOT while plugging in):
-
-```bash
-esptool --chip esp32s3 -p COM6 write-flash 0x0 librefido-2.2.5-esp32s3-standard-full.bin
-# 4 MB module:
-esptool --chip esp32s3 -p COM6 write-flash 0x0 librefido-2.2.2-esp32s3-4mb-standard-full.bin
-# AtomS3U (8 MB hardware, existing 4 MB layout, GPIO41):
-esptool --chip esp32s3 -p COM6 write-flash --flash-size 4MB 0x0 librefido-2.2.5-atoms3u-4mb-standard-full.bin
-```
-
-Confirmations (imports, profile changes, updates, ...) wait 30 s for a press
-of the button on GPIO0, the BOOT button of ESP32-S3 dev boards. The status LED
-is a WS2812 on GPIO48 by default; if your board has it elsewhere, set the pin
-once and replug (GUI: Security → Board → LED pin):
-
-```bash
-librefido board --led-gpio 21    # Waveshare ESP32-S3-Zero
-```
-
-A board that already runs LibreFido 2 (A/B update, keys and settings kept,
-rollback possible):
-
-```bash
-librefido firmware update librefido-2.2.5-esp32s3-standard-app.bin
-```
-
-Build it yourself (ESP-IDF 5.5):
-
-```bash
-git clone --recursive https://github.com/Felix3322/esp32-yubikey5c librefido && cd librefido
-idf.py set-target esp32s3
-idf.py build
-```
-
-For **M5Stack AtomS3U**, the [user button is GPIO41, active
-low](https://docs.m5stack.com/en/homeassistant/devices/atoms3u), rather than
-GPIO0. Build with the `sdkconfig.atoms3u` button overlay and the existing
-4 MB layout, which fits its 8 MB flash:
-
-```bash
-idf.py -B build/atoms3u -DSDKCONFIG=sdkconfig.atoms3u.generated \
-  -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.4mb;sdkconfig.atoms3u" \
-  -DLIBREFIDO_PROFILE=standard -DIDF_TARGET=esp32s3 build
-```
-
-Start without an existing `sdkconfig.atoms3u.generated` when selecting these
-defaults: ESP-IDF keeps values already saved in a configuration. Generic
-builds still use GPIO0; the AtomS3U overlay only changes button wiring (low
-when pressed, with a pull-up), not presence enforcement or the flash layout.
-The default 16 MB image does not fit AtomS3U: its partition table extends
-beyond 8 MB. This is separate from the button mapping. The 4 MB layout uses
-one profile and 256 KiB of key storage; a native 8 MB layout is not provided.
-This configuration still needs AtomS3U hardware verification of WebAuthn
-registration and authentication with a physical press.
-Use `build/atoms3u` instead of `build` in the commands below for this build.
-
-Flash (first time; the board's USB port, hold BOOT while plugging in if the
-board does not enter the loader by itself):
-
-```bash
-esptool --chip esp32s3 -p COM6 write-flash @build/flash_args
-```
-
-Later updates go through the key itself (A/B, with rollback):
-
-```bash
-librefido firmware update build/pico_fido2.bin
-```
-
-Install the tools and look at the device:
-
-```bash
-pip install ./tools/librefido
-librefido info
-librefido-gui
-```
-
-Flashing never burns eFuses. Chip security (binding the root key to the
-chip, Secure Boot, flash encryption) is a separate, explicit and partly
-irreversible step: read [docs/PROVISIONING.md](docs/PROVISIONING.md) and
-[docs/ESP32S3_HARDENING.md](docs/ESP32S3_HARDENING.md) first.
+Upstream release binaries and its original installation recipes are not
+build outputs or deployment instructions for this fork. They are not validated
+by this fork's tests. Use the source build procedure in [README.md](README.md).
 
 ## Build profiles
 

@@ -40,6 +40,34 @@ retention of the confirmed touch firmware after a normal restart. Both touch
 builds and both original button builds also compile with ESP-IDF 5.5.4.
 Capacitance thresholds depend on the electrode and wiring.
 
+## Operational limits
+
+Touch also feeds the inherited idle gestures. When an OTP button slot is
+configured and its store is unlocked, a short idle touch can type an OTP into
+the focused application. A five-second idle hold can switch to another profile
+and restart the device when another profile exists. These actions need no
+pending FIDO request. Release the electrode before the restart; calibration
+with a finger or metal object on it can reduce sensitivity. The host tests
+exercise pre-held input relative to a supplied baseline, not the physical
+calibration process or resistance to environmental interference.
+
+A stored LED pin from an older, non-touch build can already equal GPIO12.
+Touch then refuses to initialize. Check the stored LED assignment before
+enabling touch, and keep BOOT fallback available until the new configuration
+has been verified. New management commands reject either presence pin as an
+LED assignment.
+
+Read-only diagnostics are copied across tasks without a transaction: a host
+read can combine values from adjacent sensor polls. They are troubleshooting
+information and do not authorize any operation. The touch input's own state
+machine runs on the core0 task; ISR callbacks only update atomic counters.
+
+Host regressions compile with and without BOOT fallback and check sensor-init,
+oneshot, benchmark-read and invalid-baseline failures, as well as cancellation
+while touch is held. Hardware validation used BOOT fallback enabled. This
+bounded review and the tests are not a full audit of the inherited crypto,
+USB parsers or third-party dependencies, and are not FIDO certification.
+
 References:
 
 - [ESP32-S3 touch GPIOs and electrode guidance](https://docs.espressif.com/projects/esp-hardware-design-guidelines/en/latest/esp32s3/schematic-checklist.html#touch-sensor)

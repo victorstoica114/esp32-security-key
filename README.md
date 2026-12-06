@@ -1,7 +1,7 @@
 # ESP32 Security Key
 
 ESP32-S3 USB security-key firmware based on **LibreFido 2.2.5**, with
-reproducible 4 MiB build configurations and notes from hardware testing.
+tested 4 MiB build configurations and notes from hardware testing.
 
 The firmware sources come from
 [Felix3322/LibreFidoGUI](https://github.com/Felix3322/LibreFidoGUI) at
