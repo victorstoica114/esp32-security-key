@@ -57,15 +57,28 @@ enabling touch, and keep BOOT fallback available until the new configuration
 has been verified. New management commands reject either presence pin as an
 LED assignment.
 
-Read-only diagnostics are copied across tasks without a transaction: a host
-read can combine values from adjacent sensor polls. They are troubleshooting
-information and do not authorize any operation. The touch input's own state
-machine runs on the core0 task; ISR callbacks only update atomic counters.
+The touch input's state machine runs only on the core0 task, which owns its
+working state; ISR callbacks only update lock-free atomic counters. At the end
+of every initialization or poll, including early returns and faults, that task
+copies the complete status into a separate published record under a FreeRTOS
+`portMUX` critical section. The management task copies the published record
+under the same lock. The lock covers only those small in-memory copies, never
+sensor driver calls, waiting, logging or CBOR encoding. A diagnostic read
+therefore returns all fields from one completed initialization or poll and
+never a partially computed one. It can be one poll behind the sensor, and
+consecutive host reads can come from different polls. Diagnostics are
+troubleshooting information and do not authorize any operation; presence
+decisions use the core0 task's own state, not the published copy.
 
 Host regressions compile with and without BOOT fallback and check sensor-init,
 oneshot, benchmark-read and invalid-baseline failures, as well as cancellation
-while touch is held. Hardware validation used BOOT fallback enabled. This
-bounded review and the tests are not a full audit of the inherited crypto,
+while touch is held. A threaded host test pauses a poll between its benchmark
+and smooth reads and checks that a reader on another thread still gets the
+previous complete status, then the new one. It also checks publication after
+fault and early-return paths. The host lock is a pthread mutex standing in for
+`portMUX`, so this does not test the ESP32-S3 spinlock itself. Hardware
+validation used BOOT fallback enabled. This bounded review and the tests are
+not a full audit of the inherited crypto,
 USB parsers or third-party dependencies, and are not FIDO certification.
 
 References:

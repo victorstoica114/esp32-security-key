@@ -5,20 +5,42 @@
 #include "pico_keys.h"
 #include "up_touch.h"
 #include "driver/touch_sens.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include <stdatomic.h>
 #include <string.h>
 
 #define TOUCH_STALE_MS 250U
 
+/*
+ * Concurrency contract:
+ * - up_touch_init()/up_touch_pressed() run only on the single core0 owner task.
+ *   Everything below except `published` and the ISR counters is owned by it
+ *   and touched by no other context.
+ * - ISR callbacks only update the lock-free atomic counters.
+ * - `published` is the only state shared with other tasks. It is written by
+ *   publish() at the end of every public init/poll call (all return paths) and
+ *   read by up_touch_snapshot(), both solely under `published_lock`. The lock
+ *   protects a small struct copy only: no sensor driver call, blocking,
+ *   allocation or logging happens while it is held.
+ */
 static touch_sensor_handle_t controller;
 static touch_channel_handle_t channel;
 static atomic_uint scans, timeouts;
 static unsigned seen_scan, seen_timeout;
 static uint32_t scan_ms, release_ms;
 static bool started, wait_fresh = true, armed, releasing;
-static up_touch_status_t status;
+static up_touch_status_t status; /* owner-task working state */
+static up_touch_status_t published; /* guarded by published_lock */
+static portMUX_TYPE published_lock = portMUX_INITIALIZER_UNLOCKED;
 
 _Static_assert(ATOMIC_INT_LOCK_FREE == 2, "Touch ISR counters must be lock-free");
+
+static void publish(void) {
+    taskENTER_CRITICAL(&published_lock);
+    published = status;
+    taskEXIT_CRITICAL(&published_lock);
+}
 
 static bool scan_done(touch_sensor_handle_t sensor,
                       const touch_scan_done_event_data_t *event, void *ctx) {
@@ -43,7 +65,7 @@ static bool invalid_sample(int error) {
     return false;
 }
 
-bool up_touch_init(void) {
+static bool init_sensor(void) {
     bool enabled = false;
     int error = ESP_ERR_INVALID_ARG;
     int led_gpio = phy_data.led_gpio_present ? phy_data.led_gpio : BOARD_LED_GPIO;
@@ -107,7 +129,7 @@ failed:
 #undef TOUCH_TRY
 }
 
-bool up_touch_pressed(void) {
+static bool poll_sensor(void) {
     if (!started) return false;
     unsigned seq = atomic_load_explicit(&scans, memory_order_relaxed);
     unsigned faults = atomic_load_explicit(&timeouts, memory_order_relaxed);
@@ -124,8 +146,11 @@ bool up_touch_pressed(void) {
         wait_fresh = false;
     }
     if (now - scan_ms > TOUCH_STALE_MS) return invalid_sample(ESP_ERR_TIMEOUT);
-    int error = touch_channel_read_data(channel, TOUCH_CHAN_DATA_TYPE_BENCHMARK, &status.baseline);
-    if (error == ESP_OK) error = touch_channel_read_data(channel, TOUCH_CHAN_DATA_TYPE_SMOOTH, &status.smooth);
+    uint32_t baseline = status.baseline, smooth = status.smooth;
+    int error = touch_channel_read_data(channel, TOUCH_CHAN_DATA_TYPE_BENCHMARK, &baseline);
+    if (error == ESP_OK) error = touch_channel_read_data(channel, TOUCH_CHAN_DATA_TYPE_SMOOTH, &smooth);
+    status.baseline = baseline;
+    status.smooth = smooth;
     faults = atomic_load_explicit(&timeouts, memory_order_relaxed);
     if (faults != seen_timeout) {
         seen_timeout = faults;
@@ -153,7 +178,25 @@ bool up_touch_pressed(void) {
     return armed && status.active;
 }
 
+/* Wrappers publish exactly once after every completed call, whichever
+ * internal path (success, early return or fault) produced the result. */
+bool up_touch_init(void) {
+    bool ok = init_sensor();
+    publish();
+    return ok;
+}
+
+bool up_touch_pressed(void) {
+    bool pressed = poll_sensor();
+    publish();
+    return pressed;
+}
+
 void up_touch_snapshot(up_touch_status_t *out) {
-    *out = status;
+    up_touch_status_t copy;
+    taskENTER_CRITICAL(&published_lock);
+    copy = published;
+    taskEXIT_CRITICAL(&published_lock);
+    *out = copy;
 }
 #endif
