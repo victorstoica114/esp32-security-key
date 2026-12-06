@@ -3,7 +3,7 @@
 set -euo pipefail
 
 if [[ ${1:-} == --help || ${1:-} == -h ]]; then
-    echo "Usage: $0 {standard-4mb|owner-secure-4mb}"
+    echo "Usage: $0 {standard-4mb|owner-secure-4mb|standard-touch-4mb|owner-secure-touch-4mb}"
     echo "Requires activated ESP-IDF 5.5.x. Builds only; never flashes a board."
     exit 0
 fi
@@ -12,6 +12,14 @@ case ${1:-standard-4mb} in
     owner-secure-4mb)
         profile=owner-secure-4mb
         defaults='sdkconfig.defaults;sdkconfig.4mb;config/esp32/sdkconfig.owner-secure-4mb.defaults'
+        ;;
+    standard-touch-4mb)
+        profile=standard-touch-4mb
+        defaults='sdkconfig.defaults;sdkconfig.4mb;config/esp32/sdkconfig.touch-gpio12.defaults'
+        ;;
+    owner-secure-touch-4mb)
+        profile=owner-secure-touch-4mb
+        defaults='sdkconfig.defaults;sdkconfig.4mb;config/esp32/sdkconfig.owner-secure-4mb.defaults;config/esp32/sdkconfig.touch-gpio12.defaults'
         ;;
     *) echo "Unknown build configuration. Use --help." >&2; exit 2 ;;
 esac

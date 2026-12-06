@@ -289,6 +289,12 @@ class Management:
             if 5 in b17:                        # firmware 2.2.2+: status LED pin (from the next start)
                 board["led_gpio"] = b17[5]
             out["board"] = board
+            if 6 in b17:
+                t = b17[6]
+                board["touch"] = {"gpio": t[1], "ready": t[2], "active": t[3],
+                                  "baseline": t[4], "smooth": t[5], "threshold": t[6],
+                                  "button_fallback": t[7], "error": t[8], "scans": t[9],
+                                  "touches": t[10]}
         if 18 in m:
             out["free_changes"] = m[18]     # changes without a touch left (names, colours, board, ...)
         return out

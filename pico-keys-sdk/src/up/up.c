@@ -22,6 +22,9 @@
 
 #if defined(ESP_PLATFORM)
 #include "driver/gpio.h"
+#if BOARD_UP_TOUCH_ENABLED
+#include "up_touch.h"
+#endif
 #elif defined(PICO_PLATFORM)
 #include "pico/stdlib.h"
 #include "hardware/gpio.h"
@@ -63,6 +66,12 @@ static uint32_t idle_last_release_ms = 0;
 #if defined(ESP_PLATFORM)
 
 static void button_hw_init(void) {
+#if BOARD_UP_TOUCH_ENABLED
+    (void)up_touch_init();
+#if !defined(CONFIG_LIBREFIDO_UP_TOUCH_BUTTON_FALLBACK)
+    return;
+#endif
+#endif
     if (BOARD_UP_BUTTON_GPIO < 0 || !board_gpio_is_safe(BOARD_UP_BUTTON_GPIO)) {
         return;
     }
@@ -77,11 +86,19 @@ static void button_hw_init(void) {
 }
 
 static bool button_raw(void) {
+#if BOARD_UP_TOUCH_ENABLED
+    bool touch = up_touch_pressed();
+#if !defined(CONFIG_LIBREFIDO_UP_TOUCH_BUTTON_FALLBACK)
+    return touch;
+#endif
+#else
+    bool touch = false;
+#endif
     if (BOARD_UP_BUTTON_GPIO < 0) {
-        return false;
+        return touch;
     }
     int level = gpio_get_level(BOARD_UP_BUTTON_GPIO);
-    return BOARD_UP_BUTTON_ACTIVE_LOW ? level == 0 : level != 0;
+    return touch || (BOARD_UP_BUTTON_ACTIVE_LOW ? level == 0 : level != 0);
 }
 
 /* ESP32-S3: GPIO19/20 are USB, GPIO26..37 are the (octal) flash/PSRAM bus on
@@ -312,7 +329,7 @@ void up_request(uint32_t timeout_ms) {
     req_active = true;
     req_cancel = false;
     /* A press in progress (or stuck) must be released first. */
-    req_need_release = stable;
+    req_need_release = stable || raw_last;
     press_idle = false;
     long_pending = false;
     req_start_ms = board_millis();
@@ -341,7 +358,7 @@ up_result_t up_poll(void) {
         return up_finish(UP_RESULT_PRESSED);
     }
     if (req_need_release) {
-        if (!stable) {
+        if (!stable && !raw_last && board_millis() - raw_changed_ms >= BOARD_UP_DEBOUNCE_MS) {
             req_need_release = false;
         }
     }

@@ -116,6 +116,16 @@ int main(void) {
     assert(!up_pending());
     assert(up_take_idle_presses() == 0);     /* not also an OTP press */
 
+    settle(EXPECT_GPIO, 1);
+    sample(EXPECT_GPIO, 0, 1);              /* raw press starts BEFORE request */
+    up_request(1000);
+    sample(EXPECT_GPIO, 0, BOARD_UP_DEBOUNCE_MS);
+    assert(up_poll() == UP_RESULT_PENDING); /* not a fresh press */
+    settle(EXPECT_GPIO, 1);
+    assert(up_poll() == UP_RESULT_PENDING);
+    settle(EXPECT_GPIO, 0);
+    assert(up_poll() == UP_RESULT_PRESSED);
+
     up_request(1000);                       /* still held from last request */
     assert(up_poll() == UP_RESULT_PENDING);
     sample(EXPECT_GPIO, 0, 100);

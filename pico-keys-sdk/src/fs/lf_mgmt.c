@@ -37,6 +37,9 @@
 #include "lf_sys.h"
 #include "random.h"
 #include "board_config.h"
+#if BOARD_UP_TOUCH_ENABLED
+#include "up/up_touch.h"
+#endif
 
 #if defined(ESP_PLATFORM)
 #include "esp_system.h"
@@ -278,7 +281,7 @@ static CborError encode_board(CborEncoder *map) {
     int led_gpio = rec.led_gpio_present && board_gpio_is_safe(rec.led_gpio) ? rec.led_gpio : BOARD_LED_GPIO;
     bool led_known = led_gpio >= 0 && board_gpio_is_safe(led_gpio);
     e |= cbor_encode_uint(map, 17);
-    e |= cbor_encoder_create_map(map, &b, (rec.vidpid_present ? 4 : 2) + (led_known ? 1 : 0));
+    e |= cbor_encoder_create_map(map, &b, (rec.vidpid_present ? 4 : 2) + (led_known ? 1 : 0) + BOARD_UP_TOUCH_ENABLED);
     e |= cbor_encode_uint(&b, 1);
     e |= cbor_encode_uint(&b, rec.led_brightness_present ? rec.led_brightness : LED_BRIGHTNESS_FULL);
     /* The custom USB VID/PID of this device (shared by every profile): absent
@@ -296,6 +299,30 @@ static CborError encode_board(CborEncoder *map) {
         e |= cbor_encode_uint(&b, 5);
         e |= cbor_encode_uint(&b, (uint64_t) led_gpio);
     }
+#if BOARD_UP_TOUCH_ENABLED
+    /* Read-only sensor diagnostics, never a presence setter. */
+    up_touch_status_t t;
+    up_touch_snapshot(&t);
+    CborEncoder touch;
+    e |= cbor_encode_uint(&b, 6);
+    e |= cbor_encoder_create_map(&b, &touch, 10);
+    e |= cbor_encode_uint(&touch, 1); e |= cbor_encode_uint(&touch, BOARD_UP_TOUCH_GPIO);
+    e |= cbor_encode_uint(&touch, 2); e |= cbor_encode_boolean(&touch, t.ready);
+    e |= cbor_encode_uint(&touch, 3); e |= cbor_encode_boolean(&touch, t.active);
+    e |= cbor_encode_uint(&touch, 4); e |= cbor_encode_uint(&touch, t.baseline);
+    e |= cbor_encode_uint(&touch, 5); e |= cbor_encode_uint(&touch, t.smooth);
+    e |= cbor_encode_uint(&touch, 6); e |= cbor_encode_uint(&touch, t.threshold);
+    e |= cbor_encode_uint(&touch, 7);
+#if defined(CONFIG_LIBREFIDO_UP_TOUCH_BUTTON_FALLBACK)
+    e |= cbor_encode_boolean(&touch, true);
+#else
+    e |= cbor_encode_boolean(&touch, false);
+#endif
+    e |= cbor_encode_uint(&touch, 8); e |= cbor_encode_int(&touch, t.error);
+    e |= cbor_encode_uint(&touch, 9); e |= cbor_encode_uint(&touch, t.scans);
+    e |= cbor_encode_uint(&touch, 10); e |= cbor_encode_uint(&touch, t.touches);
+    e |= cbor_encoder_close_container(&b, &touch);
+#endif
     e |= cbor_encoder_close_container(map, &b);
     return e;
 }
@@ -766,7 +793,7 @@ static int cmd_board_set(void) {
              * flash/PSRAM bus, the presence button. */
             uint64_t v = 0;
             if (!cbor_value_is_unsigned_integer(&it) || cbor_value_get_uint64(&it, &v) != CborNoError ||
-                v > 255 || !board_gpio_is_safe((int) v) || (int) v == BOARD_UP_BUTTON_GPIO) {
+                v > 255 || !board_gpio_is_safe((int) v) || board_gpio_is_presence_input((int) v)) {
                 return SW_INCORRECT_PARAMS();
             }
             led_gpio = (int) v;

@@ -18,6 +18,12 @@ jobs:
           python3 tools/check_repository.py --history
           python3 -m unittest discover -s tests/repository -v
           bash -n scripts/*.sh .githooks/pre-commit .githooks/pre-push
+      - name: Test physical-input state machines on host stubs
+        run: |
+          python3 -m venv "$RUNNER_TEMP/input-tests"
+          "$RUNNER_TEMP/input-tests/bin/pip" install pytest==9.2.0 kconfiglib==14.1.0
+          "$RUNNER_TEMP/input-tests/bin/python" -m pytest -q \
+            tests/unit/test_up_button.py tests/unit/test_up_touch.py
       - name: Download verified local secret scanner
         run: |
           curl --fail --location --proto '=https' --tlsv1.2 \

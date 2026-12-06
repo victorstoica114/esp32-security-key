@@ -68,6 +68,14 @@
 #endif
 
 /* ---- Status LED -------------------------------------------------------- */
+#if defined(CONFIG_LIBREFIDO_UP_TOUCH_ENABLE)
+#define BOARD_UP_TOUCH_ENABLED      1
+#define BOARD_UP_TOUCH_GPIO         CONFIG_LIBREFIDO_UP_TOUCH_GPIO
+#define BOARD_UP_TOUCH_PERMILLE     CONFIG_LIBREFIDO_UP_TOUCH_THRESHOLD_PERMILLE
+#else
+#define BOARD_UP_TOUCH_ENABLED      0
+#endif
+
 #if defined(CONFIG_LIBREFIDO_LED_GPIO)
 #define BOARD_LED_GPIO              CONFIG_LIBREFIDO_LED_GPIO
 #elif defined(CONFIG_IDF_TARGET_ESP32S3)
@@ -77,6 +85,23 @@
 #else
 #define BOARD_LED_GPIO              (-1)
 #endif
+
+#if BOARD_UP_TOUCH_ENABLED
+#if BOARD_UP_TOUCH_GPIO == BOARD_LED_GPIO
+#error "The touch electrode and status LED must use different pins"
+#endif
+#if defined(CONFIG_LIBREFIDO_UP_TOUCH_BUTTON_FALLBACK) && BOARD_UP_TOUCH_GPIO == BOARD_UP_BUTTON_GPIO
+#error "The touch electrode and fallback button must use different pins"
+#endif
+#endif
+
+static inline bool board_gpio_is_presence_input(int gpio) {
+    return gpio == BOARD_UP_BUTTON_GPIO
+#if BOARD_UP_TOUCH_ENABLED
+        || gpio == BOARD_UP_TOUCH_GPIO
+#endif
+        ;
+}
 
 /* Returns false for pins that must never be driven or configured from the
  * runtime (USB, flash/PSRAM bus). Protects against a configuration command

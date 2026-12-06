@@ -57,6 +57,20 @@ a peak channel value of 13/255; a control value of 13 rounds down to zero.
 Read [docs/VALIDATION.md](docs/VALIDATION.md) for the tested behavior and
 the distinction between service classification and manufacturer attestation.
 
+## Experimental capacitive touch
+
+Native ESP32-S3 touch on GPIO12, with BOOT as a physical fallback, is available
+as a separate build configuration:
+
+```sh
+./scripts/build-esp32s3.sh standard-touch-4mb
+# For an already-provisioned owner-secure board:
+./scripts/build-esp32s3.sh owner-secure-touch-4mb
+```
+
+See [docs/CAPACITIVE_TOUCH.md](docs/CAPACITIVE_TOUCH.md) for wiring,
+calibration, read-only diagnostics and validation status.
+
 ## Source-only publication
 
 This repository contains source code, build settings and documentation.

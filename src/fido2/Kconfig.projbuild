@@ -28,7 +28,44 @@ menu "LibreFido"
             Every presence request succeeds at once. For bring-up of boards
             without a button only; any host software can then use the keys.
 
-    menu "User presence button"
+    menu "User presence input"
+        config LIBREFIDO_UP_TOUCH_ENABLE
+            bool "Use native capacitive touch for user presence"
+            depends on IDF_TARGET_ESP32S3
+            default n
+            help
+                Experimental ESP32-S3 capacitive electrode input. No external
+                touch controller is needed. The input must be released after
+                startup or a sensor fault before a new touch can be accepted.
+
+        config LIBREFIDO_UP_TOUCH_GPIO
+            int "Touch electrode GPIO"
+            depends on LIBREFIDO_UP_TOUCH_ENABLE
+            range 1 14
+            default 12
+            help
+                ESP32-S3 touch channels 1..14 map directly to GPIO1..14.
+                Connect only a short wire/electrode; do not connect it to a
+                supply rail. Avoid a pin used by another board peripheral.
+
+        config LIBREFIDO_UP_TOUCH_THRESHOLD_PERMILLE
+            int "Touch activation above baseline (per mille)"
+            depends on LIBREFIDO_UP_TOUCH_ENABLE
+            range 5 200
+            default 50
+            help
+                50 means a 5 percent increase over the calibrated idle count.
+                Release uses half that delta for hysteresis. The effective
+                threshold and measurements are available in read-only info.
+
+        config LIBREFIDO_UP_TOUCH_BUTTON_FALLBACK
+            bool "Also accept the physical button during touch testing"
+            depends on LIBREFIDO_UP_TOUCH_ENABLE
+            default y
+            help
+                Keep the configured GPIO button (normally BOOT/GPIO0) usable
+                during touch bring-up. It still requires a fresh physical press.
+
         config LIBREFIDO_UP_BUTTON_GPIO
             int "Button GPIO"
             range 0 48

@@ -266,6 +266,7 @@ set(PICO_KEYS_SOURCES ${PICO_KEYS_SOURCES}
     ${CMAKE_CURRENT_LIST_DIR}/src/rescue.c
     ${CMAKE_CURRENT_LIST_DIR}/src/led/led.c
     ${CMAKE_CURRENT_LIST_DIR}/src/up/up.c
+    ${CMAKE_CURRENT_LIST_DIR}/src/up/up_touch.c
     ${CMAKE_CURRENT_LIST_DIR}/src/sec/security.c
     ${CMAKE_CURRENT_LIST_DIR}/src/sec/sks.c
     ${CMAKE_CURRENT_LIST_DIR}/src/fs/lf_policy.c

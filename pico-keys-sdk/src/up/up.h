@@ -18,7 +18,7 @@
  * User presence (UP) collection.
  *
  * Security invariants:
- *  - Presence is only ever derived from the physical button; no USB command
+ *  - Presence is only ever derived from a physical button or touch electrode; no USB command
  *    can set it (the rescue/PHY configuration can only change the timeout).
  *  - A request is satisfied by a debounced press that STARTS after the
  *    request was issued. A button already held when the request starts must
